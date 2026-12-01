@@ -249,7 +249,7 @@ function saveCfg(c){c=c||{};const o={};['tahun','bank','norek','an','lokasi'].fo
    const blob=Utilities.newBlob(bytes,mime,'qris-masjid-darussalam-'+Date.now()+'.'+(mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg'));
    const file=DriveApp.createFile(blob);
    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);
-   o.qris='https://drive.google.com/uc?export=view&id='+file.getId();
+   o.qris='https://drive.google.com/thumbnail?id='+file.getId()+'&sz=w1000';
  }
  o.perJiwa=Math.max(0,Math.floor(+c.perJiwa)||0);o.literJiwa=Math.max(0,Math.round((+c.literJiwa||3.5)*100)/100);
  P().setProperty('CFG',JSON.stringify(o));return{ok:true,config:cfg()}}
