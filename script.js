@@ -50,14 +50,26 @@ async function loadPublicConfig(){
 }
 loadPublicConfig();
 
-function show(id){
+let CUR_VIEW='home',NAV_HIST=[];
+function show(id,isBack=false){
+  if(!isBack&&CUR_VIEW&&CUR_VIEW!==id){
+    if(id==='home')NAV_HIST=[];
+    else if(CUR_VIEW!=='adminlogin')NAV_HIST.push(CUR_VIEW);
+  }
+  CUR_VIEW=id;
   $$('.view').forEach(v=>v.classList.toggle('active',v.id===id));
   const n=['pilih','fitrah','form','bukti'].includes(id)?'home':id;
   $$('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.go===n));
+  const bb=$('#backBtn');if(bb)bb.hidden=(id==='home');
   $('#nav').classList.remove('open');
   scrollTo(0,0);
   if(id==='admin')loadAdmin();
   if(id==='laporan')loadLap();
+}
+function goBack(){
+  if(NAV_HIST.length){show(NAV_HIST.pop(),true);return;}
+  const fb=CUR_VIEW==='form'?(type==='mal'?'pilih':'fitrah'):(CUR_VIEW==='fitrah'?'pilih':'home');
+  show(fb,true);
 }
 $('#mb').onclick=()=>$('#nav').classList.toggle('open');
 
@@ -100,7 +112,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#lpMore')){lapMax+=50;renderLap()}
 });
 
-document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;e.preventDefault();const v=g.dataset.go;v.startsWith('f-')?openForm(v.slice(2)):show(v)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-back]')){e.preventDefault();goBack();return}const g=e.target.closest('[data-go]');if(!g)return;e.preventDefault();const v=g.dataset.go;v.startsWith('f-')?openForm(v.slice(2)):show(v)});
 if(location.hash==='#admin')show('admin');
 
 function openForm(t){

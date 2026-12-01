@@ -5,7 +5,7 @@ const H_FIT=['ID Transaksi','Tanggal dan Waktu','Nama Muzakki','Nomor WhatsApp',
 const DEF={tahun:'1448 H',perJiwa:45000,literJiwa:3.5,bank:'',norek:'',an:'',qris:'',lokasi:'Sekretariat Masjid Darussalam Al-Amin, Kalibaru, Cilincing, Jakarta Utara'};
 const STATUS=['Menunggu Verifikasi','Berhasil','Ditolak'],JN={mal:'Zakat Mal',beras:'Zakat Fitrah (Beras)',uang:'Zakat Fitrah (Uang)',gabung:'Zakat Fitrah (Beras & Uang)'};
 const P=()=>PropertiesService.getScriptProperties(),C=()=>CacheService.getScriptCache();
-const cfg=()=>{const c=Object.assign({},DEF,JSON.parse(P().getProperty('CFG')||'{}'));if(!c.literJiwa&&c.kgJiwa)c.literJiwa=c.kgJiwa;return c};
+const cfg=()=>{const c=Object.assign({},DEF,JSON.parse(P().getProperty('CFG')||'{}'));if(!c.literJiwa&&c.kgJiwa)c.literJiwa=c.kgJiwa;if(c.qris&&c.qris.includes('uc?export=view&id='))c.qris=c.qris.replace('https://drive.google.com/uc?export=view&id=','https://drive.google.com/thumbnail?id=')+'&sz=w1000';return c};
 const out=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 const clean=(s,n)=>{s=String(s==null?'':s).replace(/[\u0000-\u001f]+/g,' ').trim().slice(0,n);return /^[=+\-@]/.test(s)?"'"+s:s};
 const fail=m=>{throw new Error(m)};
@@ -22,10 +22,11 @@ function reportSheet(){
 }
 function syncReport(){
   const s=reportSheet(),rows=list();
+  const pad=a=>a.concat(Array(H_REP.length-a.length).fill(''));
   const outRows=[
-    ['LAPORAN PENERIMAAN ZAKAT MASJID DARUSSALAM AL-AMIN'],
-    ['Kalibaru, Cilincing, Jakarta Utara · Diperbarui: '+Utilities.formatDate(new Date(),'Asia/Jakarta','dd/MM/yyyy HH:mm:ss')],
-    [],
+    pad(['LAPORAN PENERIMAAN ZAKAT MASJID DARUSSALAM AL-AMIN']),
+    pad(['Kalibaru, Cilincing, Jakarta Utara · Diperbarui: '+Utilities.formatDate(new Date(),'Asia/Jakarta','dd/MM/yyyy HH:mm:ss')]),
+    pad([]),
     H_REP
   ];
   rows.forEach((r,i)=>outRows.push([
