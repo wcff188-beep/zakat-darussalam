@@ -5,7 +5,7 @@ const H_FIT=['ID Transaksi','Tanggal dan Waktu','Nama Muzakki','Nomor WhatsApp',
 const DEF={tahun:'1448 H',perJiwa:45000,literJiwa:3.5,bank:'',norek:'',an:'',qris:'',lokasi:'Sekretariat Masjid Darussalam Al-Amin, Kalibaru, Cilincing, Jakarta Utara'};
 const STATUS=['Menunggu Verifikasi','Berhasil','Ditolak'],JN={mal:'Zakat Mal',beras:'Zakat Fitrah (Beras)',uang:'Zakat Fitrah (Uang)',gabung:'Zakat Fitrah (Beras & Uang)'};
 const P=()=>PropertiesService.getScriptProperties(),C=()=>CacheService.getScriptCache();
-const cfg=()=>{const c=Object.assign({},DEF,JSON.parse(P().getProperty('CFG')||'{}'));if(!c.literJiwa&&c.kgJiwa)c.literJiwa=c.kgJiwa;if(c.qris&&c.qris.includes('uc?export=view&id='))c.qris=c.qris.replace('https://drive.google.com/uc?export=view&id=','https://drive.google.com/thumbnail?id=')+'&sz=w1000';return c};
+const cfg=()=>{const c=Object.assign({},DEF,JSON.parse(P().getProperty('CFG')||'{}'));if(!c.literJiwa&&c.kgJiwa)c.literJiwa=c.kgJiwa;if(c.qris&&c.qris.includes('uc?export=view&id='))c.qris=c.qris.replace('https://drive.google.com/uc?export=view&id=','https://drive.google.com/thumbnail?id=').split('&')[0]+'&sz=w1000';if(c.qris&&c.qris.includes('thumbnail?id=')&&!c.qris.includes('sz='))c.qris+='&sz=w1000';return c};
 const out=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 const clean=(s,n)=>{s=String(s==null?'':s).replace(/[\u0000-\u001f]+/g,' ').trim().slice(0,n);return /^[=+\-@]/.test(s)?"'"+s:s};
 const fail=m=>{throw new Error(m)};
@@ -242,14 +242,19 @@ function setStatus(b){
   }finally{L.releaseLock()}
 }
 
-function saveCfg(c){c=c||{};const o={};['tahun','bank','norek','an','lokasi'].forEach(k=>o[k]=clean(c[k],200));o.qris=clean(c.qris||cfg().qris,200);
+function saveCfg(c){c=c||{};const cur=cfg();const o={};['tahun','bank','norek','an','lokasi'].forEach(k=>o[k]=clean(c[k],200));
+ const rawQris=String(c.qris||cur.qris||'').trim();
+ o.qris=rawQris.startsWith('data:image/')?rawQris:clean(rawQris,500);
  if(c.qrisData){
-   const bytes=Utilities.base64Decode(String(c.qrisData));
+   const b64=String(c.qrisData).replace(/^data:[^;]+;base64,/,'');
+   const bytes=Utilities.base64Decode(b64);
    const mime=String(c.qrisMime||'image/jpeg');
    if(!/^image\/(jpeg|png|webp)$/.test(mime))fail('Format foto QRIS tidak didukung');
-   const blob=Utilities.newBlob(bytes,mime,'qris-masjid-darussalam-'+Date.now()+'.'+(mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg'));
-   const file=DriveApp.createFile(blob);
-   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);
+   const ext=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';
+   const blob=Utilities.newBlob(bytes,mime,'qris-masjid-darussalam-'+Date.now()+'.'+ext);
+   let file;
+   try{file=folder().createFile(blob);}catch(err){file=DriveApp.createFile(blob);}
+   try{file.setSharing(DriveApp.Access.ANYONE_WITH_LINK,DriveApp.Permission.VIEW);}catch(err){}
    o.qris='https://drive.google.com/thumbnail?id='+file.getId()+'&sz=w1000';
  }
  o.perJiwa=Math.max(0,Math.floor(+c.perJiwa)||0);o.literJiwa=Math.max(0,Math.round((+c.literJiwa||3.5)*100)/100);
