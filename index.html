@@ -49,7 +49,8 @@
 <section id="fitrah" class="view"><h2 class="ttl">Zakat Fitrah</h2><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><a class="card menu h" href="#" data-go="f-beras"><svg class="il"><use href="#il-fit"/></svg><div><h3>Fitrah Beras</h3><p>Bayar dengan beras (3,5 liter/jiwa)</p></div><span class="go"><svg class="ic"><use href="#i-arrow"/></svg></span></a><a class="card menu h" href="#" data-go="f-uang"><svg class="il"><use href="#il-mal"/></svg><div><h3>Fitrah Uang</h3><p>Bayar tunai/uang per jiwa (beras disediakan masjid)</p></div><span class="go"><svg class="ic"><use href="#i-arrow"/></svg></span></a><a class="card menu h" href="#" data-go="f-gabung"><svg class="il"><use href="#il-fit"/></svg><div><h3>Beras &amp; Uang</h3><p>Gabungan: sebagian jiwa dengan beras, sebagian dengan uang</p></div><span class="go"><svg class="ic"><use href="#i-arrow"/></svg></span></a></div><p><a href="#" data-go="pilih">← Kembali</a></p></section>
 <section id="form" class="view"><div class="card"><h2 id="ft"></h2>
 <form id="zf" novalidate>
-<label>Nama lengkap muzakki<input name="nama" required maxlength="80" autocomplete="name"></label>
+<label>Nama penyetor / nama keluarga<input name="nama" required maxlength="80" autocomplete="name" placeholder="contoh: Keluarga Bapak Ahmad"></label>
+<div class="ag-box"><b>Nama-nama yang dibayarkan dalam keluarga <small>(opsional)</small></b><div id="agWrap"></div><button type="button" class="btn out" id="agAdd">+ Tambah nama</button><small id="agInfo"></small></div>
 <label>Nomor WhatsApp<input name="wa" required inputmode="tel" placeholder="08xxxxxxxxxx"></label>
 <label>Alamat<textarea name="alamat" required maxlength="250" rows="2"></textarea></label>
 <label class="f mal">Nominal (Rp)<input name="nominal" inputmode="numeric" placeholder="contoh: 500000"><small id="nomFmt"></small></label>
@@ -63,7 +64,7 @@
 <label>Catatan tambahan (opsional)<textarea name="catatan" maxlength="200" rows="2"></textarea></label>
 <button class="btn" id="sb">KIRIM</button><p id="err" class="err"></p><p><a href="#" data-go="home">← Batal</a></p>
 </form></div></section>
-<section id="bukti" class="view"><div class="card" id="rc"></div><div class="row noprint"><button class="btn gold" id="wa">Bagikan WhatsApp</button><button class="btn out" data-go="home">Selesai</button></div></section>
+<section id="bukti" class="view"><div class="card" id="rc"></div><div class="row noprint"><button class="btn gold" id="wa">Buka Chat WhatsApp Muzakki</button><button class="btn out" id="dl" style="display:none">Simpan Foto</button><button class="btn out" id="sh" style="display:none">Bagikan Foto</button><button class="btn out" data-go="home">Selesai</button></div></section>
 <section id="adminlogin" class="view"><div class="card narrow"><h2>Login Admin</h2><form id="lf"><label>Password<input type="password" id="pw" required autocomplete="current-password"></label><button class="btn">MASUK</button><p id="lerr" class="err"></p></form></div></section>
 <section id="admin" class="view">
  <div class="row noprint"><h2 class="ttl">Dashboard Admin</h2><button class="btn out" id="lo">Keluar</button></div>
