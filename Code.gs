@@ -1,16 +1,42 @@
-/** Backend Zakat Masjid Darussalam Al-Amin (Zakat Mal 11 kolom & Zakat Fitrah 17 kolom, mendukung pembayaran ganda beras + uang). Password default: 1432 */
-const H_MAL=['ID Transaksi','Tanggal dan Waktu','Nama Muzakki','Nomor WhatsApp','Alamat','Jenis Zakat','Total Nominal (Rp)','Metode Pembayaran','Link Bukti Pembayaran','Status Pembayaran','Catatan'];
+/** Backend Zakat Masjid Darussalam Al-Amin (ZIS 11 kolom: Infaq, Zakat Mal, Dana Yatim, Pembangunan, Dhuafa & Zakat Fitrah 17 kolom, mendukung pembayaran ganda beras + uang). Password default: 1432 */
+const H_MAL=['ID Transaksi','Tanggal dan Waktu','Nama Muzakki','Nomor WhatsApp','Alamat','Jenis ZIS','Total Nominal (Rp)','Metode Pembayaran','Link Bukti Pembayaran','Status Pembayaran','Catatan'];
 const H_FIT=['ID Transaksi','Tanggal dan Waktu','Nama Muzakki','Nomor WhatsApp','Alamat','Metode Zakat Fitrah','Jumlah Jiwa','Jiwa Bayar Beras','Jiwa Bayar Uang','Jumlah Beras Diterima (Liter)','Beras Kewajiban dari Uang (Liter)','Nominal per Jiwa (Rp)','Total Nominal Uang (Rp)','Metode Pembayaran','Link Bukti Pembayaran','Status Pembayaran','Catatan'];
 
 const DEF={tahun:'1448 H',perJiwa:45000,literJiwa:3.5,bank:'',norek:'',an:'',qris:'',lokasi:'Sekretariat Masjid Darussalam Al-Amin, Kalibaru, Cilincing, Jakarta Utara'};
-const STATUS=['Menunggu Verifikasi','Berhasil','Ditolak'],JN={mal:'Zakat Mal',beras:'Zakat Fitrah (Beras)',uang:'Zakat Fitrah (Uang)',gabung:'Zakat Fitrah (Beras & Uang)'};
+const KAT=['Infaq','Zakat Mal','Dana Yatim','Pembangunan','Dhuafa'],SH_ZIS='ZIS';
+const STATUS=['Menunggu Verifikasi','Berhasil','Ditolak'],JN={mal:'ZIS',beras:'Zakat Fitrah (Beras)',uang:'Zakat Fitrah (Uang)',gabung:'Zakat Fitrah (Beras & Uang)'};
 const P=()=>PropertiesService.getScriptProperties(),C=()=>CacheService.getScriptCache();
 const cfg=()=>{const c=Object.assign({},DEF,JSON.parse(P().getProperty('CFG')||'{}'));if(!c.literJiwa&&c.kgJiwa)c.literJiwa=c.kgJiwa;if(c.qris&&c.qris.includes('uc?export=view&id='))c.qris=c.qris.replace('https://drive.google.com/uc?export=view&id=','https://drive.google.com/thumbnail?id=').split('&')[0]+'&sz=w1000';if(c.qris&&c.qris.includes('thumbnail?id=')&&!c.qris.includes('sz='))c.qris+='&sz=w1000';return c};
 const out=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 const clean=(s,n)=>{s=String(s==null?'':s).replace(/[\u0000-\u001f]+/g,' ').trim().slice(0,n);return /^[=+\-@]/.test(s)?"'"+s:s};
 const fail=m=>{throw new Error(m)};
 
-function initSheets(){sheet('Zakat Mal');sheet('Zakat Fitrah');importLegacyReport_();reportSheet();syncReport();folder()}
+
+/** Normalisasi nomor WA ke format 62xxxxxxxxxx */
+function waNum_(n){n=String(n||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);else if(n.startsWith('8'))n='62'+n;return n}
+
+/**
+ * Kirim bukti transaksi otomatis ke WhatsApp muzakki lewat Fonnte (https://fonnte.com).
+ * Token disimpan di Project Settings > Script properties dengan nama FONNTE_TOKEN (tidak terlihat publik).
+ * Jika token belum diisi atau pengiriman gagal, transaksi tetap tersimpan normal.
+ */
+function kirimWA_(wa,trx,kat){
+  const token=P().getProperty('FONNTE_TOKEN');
+  if(!token)return{sent:false,reason:'token'};
+  try{
+    const rp=n=>'Rp '+Number(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+    const jml=[];
+    if(trx.jiwaB)jml.push(trx.jiwaB+' jiwa beras = '+trx.beras+' liter');
+    if(trx.jiwaU||!(trx.jiwaB||trx.jiwaU))jml.push((trx.jiwaU?trx.jiwaU+' jiwa uang = ':'')+rp(trx.total));
+    const msg='*BUKTI PEMBAYARAN - '+String(trx.status).toUpperCase()+'*\nMasjid Darussalam Al-Amin\nKalibaru, Cilincing, Jakarta Utara\n\n'+
+      'No. Transaksi: '+trx.id+'\nNama: '+trx.nama+'\nJenis: '+trx.jenis+'\nJumlah: '+jml.join(' + ')+'\nMetode: '+trx.metode+'\nTanggal: '+trx.waktu+'\n\nJazakumullahu khairan. Semoga menjadi amal yang diterima Allah SWT.';
+    const r=UrlFetchApp.fetch('https://api.fonnte.com/send',{method:'post',headers:{Authorization:token},payload:{target:waNum_(wa),message:msg,countryCode:'62'},muteHttpExceptions:true});
+    let j={};try{j=JSON.parse(r.getContentText())}catch(e){}
+    return{sent:r.getResponseCode()===200&&j.status!==false,reason:j.reason||''};
+  }catch(e){return{sent:false,reason:String(e.message||e)}}
+}
+
+function initSheets(){sheet(SH_ZIS);sheet('Zakat Fitrah');importLegacyReport_();reportSheet();syncReport();folder()}
 
 // Tab laporan gabungan: formatnya disamakan dengan file Laporan-Zakat yang diberikan.
 const H_REP=['No','ID Transaksi','Tanggal & Waktu','Nama Muzakki','No. WhatsApp','Alamat','Jenis Zakat','Jumlah Jiwa','Jiwa Bayar Beras','Jiwa Bayar Uang','Jumlah Beras Diterima (Liter)','Total Nominal (Rp)','Metode Pembayaran','Status Pembayaran','Catatan'];
@@ -58,7 +84,7 @@ function importLegacyReport_(){
   const ss=SpreadsheetApp.getActive(),rep=ss.getSheetByName('Laporan Zakat');
   if(!rep||rep.getLastRow()<5)return;
   const vals=rep.getRange(5,1,rep.getLastRow()-4,15).getValues();
-  const sm=sheet('Zakat Mal'),sf=sheet('Zakat Fitrah');
+  const sm=sheet(SH_ZIS),sf=sheet('Zakat Fitrah');
   const ids=new Set();
   [sm,sf].forEach(sh=>{
     if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,1).getValues().flat().forEach(v=>ids.add(String(v)));
@@ -71,8 +97,8 @@ function importLegacyReport_(){
     const jenis=String(x[6]||''),jiwa=+x[7]||0,jb=+x[8]||0,ju=+x[9]||0;
     const beras=+x[10]||0,nominal=+x[11]||0,metode=String(x[12]||'Langsung ke Panitia');
     const status=STATUS.includes(String(x[13]))?String(x[13]):'Berhasil',cat=String(x[14]||'');
-    if(/mal/i.test(jenis)){
-      malRows.push([id,tanggal,nama,wa,alamat,'Zakat Mal',nominal,metode,'',status,cat]);
+    if(/mal|infaq|yatim|pembangunan|dhuafa/i.test(jenis)){
+      malRows.push([id,tanggal,nama,wa,alamat,KAT.includes(jenis)?jenis:'Zakat Mal',nominal,metode,'',status,cat]);
     }else{
       const fitType=jb&&ju?'Beras & Uang':(jb?'Beras':'Uang');
       const per=ju?Math.round(nominal/ju):0;
@@ -90,8 +116,10 @@ function gjuRep_(r){return r[17]!==undefined&&r[17]!==''?Number(r[17])||0:0}
 function sheet(n){
   const ss=SpreadsheetApp.getActive();
   let s=ss.getSheetByName(n);
+  // Migrasi otomatis: tab lama 'Zakat Mal' diganti namanya menjadi 'ZIS' (data tetap utuh)
+  if(!s&&n===SH_ZIS){const old=ss.getSheetByName('Zakat Mal');if(old){old.setName(SH_ZIS);s=old;s.getRange(1,6).setValue('Jenis ZIS')}}
   if(s&&n==='Zakat Fitrah')migrateFitrah(s);
-  const hdr=n==='Zakat Mal'?H_MAL:H_FIT;
+  const hdr=n===SH_ZIS?H_MAL:H_FIT;
   if(!s){
     s=ss.insertSheet(n);
     s.appendRow(hdr);
@@ -131,7 +159,7 @@ function laporan(){
   const r=list().filter(x=>x[14]==='Berhasil');
   return{
     ok:true,
-    mal:r.filter(x=>x[6]==='Mal').map(x=>({nama:String(x[2]),nominal:+x[11]||0})),
+    mal:r.filter(x=>x[6]==='Mal').map(x=>({nama:String(x[2]),kategori:String(x[5]||'Zakat Mal'),nominal:+x[11]||0})),
     fitrah:r.filter(x=>x[6]==='Fitrah').map(x=>({nama:String(x[2]),jiwa:+x[8]||0,beras:+x[9]||0,tunai:+x[11]||0}))
   };
 }
@@ -169,7 +197,7 @@ function submit(d){
  const L=LockService.getScriptLock();L.waitLock(25000);
  try{
   const prev=C().get('r_'+d.reqId);if(prev)return JSON.parse(prev);
-  const t=d.tipe,K=cfg();if(!JN[t])fail('Jenis zakat tidak valid');
+  const t=d.tipe,K=cfg();if(!JN[t])fail('Jenis tidak valid');const kat=t==='mal'?(KAT.includes(d.kategori)?d.kategori:fail('Kategori ZIS tidak valid')):'';
   const nama=clean(d.nama,80),wa=String(d.wa||'').replace(/\D/g,''),al=clean(d.alamat,250),cat=clean(d.catatan,200);
   if(!nama||!al)fail('Nama dan alamat wajib diisi');if(wa.length<9||wa.length>15)fail('Nomor WhatsApp tidak valid');
   let jiwa='',jb=0,ju=0,beras='',eq='',per='',tot='';
@@ -195,25 +223,26 @@ function submit(d){
   }
   const waktu=Utilities.formatDate(now,'Asia/Jakarta','yyyy-MM-dd HH:mm:ss');
   if(t==='mal'){
-    // Simpan ke tab Zakat Mal (11 kolom)
-    sheet('Zakat Mal').appendRow([id,waktu,nama,wa,al,'Zakat Mal',tot,met,link,STATUS[1],cat]);
+    // Simpan ke tab ZIS (11 kolom)
+    sheet(SH_ZIS).appendRow([id,waktu,nama,wa,al,kat,tot,met,link,STATUS[1],cat]);
   }else{
     const metFit=t==='gabung'?'Beras & Uang':(t==='beras'?'Beras':'Uang');
     sheet('Zakat Fitrah').appendRow([id,waktu,nama,wa,al,metFit,jiwa,jb,ju,beras,eq,per,tot,met,link,STATUS[1],cat]);
   }
   P().setProperty('CNT',String(cnt));
   syncReport();
-  const res={ok:true,trx:{id:id,waktu:waktu,nama:nama,jenis:JN[t],jiwa:jiwa,jiwaB:jb,jiwaU:ju,beras:beras,total:tot,metode:met,status:STATUS[1]}};
+  const res={ok:true,trx:{id:id,waktu:waktu,nama:nama,jenis:t==='mal'?kat:JN[t],jiwa:jiwa,jiwaB:jb,jiwaU:ju,beras:beras,total:tot,metode:met,status:STATUS[1]}};
+  res.wa=kirimWA_(wa,res.trx);
   C().put('r_'+d.reqId,JSON.stringify(res),21600);return res
  }finally{L.releaseLock()}}
 
 function list(){
   let r=[];
   // Baca Zakat Mal (11 kolom) dan normalkan ke format dashboard admin (16 kolom internal)
-  const sm=sheet('Zakat Mal'),lm=sm.getLastRow();
+  const sm=sheet(SH_ZIS),lm=sm.getLastRow();
   if(lm>1){
     sm.getRange(2,1,lm-1,H_MAL.length).getValues().forEach(x=>{
-      r.push([x[0],x[1],x[2],x[3],x[4],'Zakat Mal','Mal','-','','','',x[6],x[7],x[8],x[9],x[10],'','','']);
+      r.push([x[0],x[1],x[2],x[3],x[4],String(x[5]||'Zakat Mal'),'Mal','-','','','',x[6],x[7],x[8],x[9],x[10],'','','']);
     });
   }
   // Baca Zakat Fitrah (17 kolom) dan normalkan ke format dashboard (19 kolom internal)
@@ -232,8 +261,8 @@ function setStatus(b){
   if(!STATUS.includes(b.status))fail('Status tidak valid');
   const L=LockService.getScriptLock();L.waitLock(20000);
   try{
-    // Cek di Zakat Mal (kolom status = 10 / J)
-    const sm=sheet('Zakat Mal'),fm=sm.getRange('A:A').createTextFinder(String(b.id)).matchEntireCell(true).findNext();
+    // Cek di ZIS (kolom status = 10 / J)
+    const sm=sheet(SH_ZIS),fm=sm.getRange('A:A').createTextFinder(String(b.id)).matchEntireCell(true).findNext();
     if(fm&&fm.getRow()>1){sm.getRange(fm.getRow(),10).setValue(b.status);syncReport();return{ok:true}}
     // Cek di Zakat Fitrah (kolom status = 16 / P)
     const sf=sheet('Zakat Fitrah'),ff=sf.getRange('A:A').createTextFinder(String(b.id)).matchEntireCell(true).findNext();
@@ -266,7 +295,7 @@ function deleteTransaction(b){
  const id=String(b.id||'').trim();if(!id)fail('ID transaksi tidak valid');
  const L=LockService.getScriptLock();L.waitLock(20000);
  try{
-  const targets=[['Zakat Mal',1],['Zakat Fitrah',1]];
+  const targets=[[SH_ZIS,1],['Zakat Fitrah',1]];
   for(const [name,col] of targets){
    const sh=sheet(name),last=sh.getLastRow();if(last<2)continue;
    const cell=sh.getRange(2,col,last-1,1).createTextFinder(id).matchEntireCell(true).findNext();

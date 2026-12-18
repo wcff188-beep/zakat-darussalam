@@ -4,6 +4,7 @@ const rp=n=>'Rp '+(+n||0).toLocaleString('id-ID'),num=s=>parseInt(String(s).repl
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmtNum=n=>Number((+n||0).toFixed(2)).toLocaleString('id-ID');
 const JN={mal:'Zakat Mal',beras:'Zakat Fitrah (Beras)',uang:'Zakat Fitrah (Uang)',gabung:'Zakat Fitrah (Beras & Uang)'};
+const KAT=['Infaq','Zakat Mal','Dana Yatim','Pembangunan','Dhuafa'];
 const M3=['Transfer Bank','QRIS','Langsung ke Panitia'];
 const HD=['No','ID Transaksi','Tanggal & Waktu','Nama Muzakki','No. WhatsApp','Alamat','Jenis Zakat','Jumlah Jiwa','Jiwa Bayar Beras','Jiwa Bayar Uang','Jumlah Beras Diterima (Liter)','Total Nominal (Rp)','Metode Pembayaran','Status Pembayaran','Catatan'];
 
@@ -11,7 +12,7 @@ const DEF_CFG={tahun:'1448 H',perJiwa:45000,literJiwa:3.5,bank:'BSI',norek:'',an
 let CFG=Object.assign({},DEF_CFG);
 if(!CFG.literJiwa)CFG.literJiwa=3.5;
 
-let type='mal',busy=false,rid='',TK=sessionStorage.tk||'',ROWS=[];
+let type='mal',kat='Zakat Mal',busy=false,rid='',TK=sessionStorage.tk||'',ROWS=[];
 
 const LIT=()=>+CFG.literJiwa||3.5;
 const gju=r=>r[17]!==undefined&&r[17]!==''?+r[17]||0:(r[7]==='Uang'?+r[8]||0:0);
@@ -58,7 +59,7 @@ function show(id,isBack=false){
   }
   CUR_VIEW=id;
   $$('.view').forEach(v=>v.classList.toggle('active',v.id===id));
-  const n=['pilih','fitrah','form','bukti'].includes(id)?'home':id;
+  const n=['pilih','zis','fitrah','form','bukti'].includes(id)?'home':id;
   $$('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.go===n));
   const bb=$('#backBtn');if(bb)bb.hidden=(id==='home');
   $('#nav').classList.remove('open');
@@ -68,7 +69,7 @@ function show(id,isBack=false){
 }
 function goBack(){
   if(NAV_HIST.length){show(NAV_HIST.pop(),true);return;}
-  const fb=CUR_VIEW==='form'?(type==='mal'?'pilih':'fitrah'):(CUR_VIEW==='fitrah'?'pilih':'home');
+  const fb=CUR_VIEW==='form'?(type==='mal'?'zis':'fitrah'):((CUR_VIEW==='fitrah'||CUR_VIEW==='zis')?'pilih':'home');
   show(fb,true);
 }
 $('#mb').onclick=()=>$('#nav').classList.toggle('open');
@@ -98,7 +99,7 @@ function renderLap(){
   let h='';
   if(!l.length)h=empty;
   else if(lapTab==='mal'){
-    h=`<div class="tw lpt"><table><thead><tr><th class="n">No</th><th>Nama</th><th class="r">Nominal</th></tr></thead><tbody>${shown.map((x,i)=>`<tr><td class="n">${i+1}</td><td>${hl(x.nama,q)}</td><td class="r" data-l="Nominal"><b>${rp(x.nominal)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td></td><td>Total${q.length?' (hasil pencarian)':''}</td><td class="r">${rp(S(l,'nominal'))}</td></tr></tfoot></table></div>`;
+    h=`<div class="tw lpt"><table><thead><tr><th class="n">No</th><th>Nama</th><th>Jenis</th><th class="r">Nominal</th></tr></thead><tbody>${shown.map((x,i)=>`<tr><td class="n">${i+1}</td><td>${hl(x.nama,q)}</td><td data-l="Jenis"><span class="chip g">${esc(x.kategori||'Zakat Mal')}</span></td><td class="r" data-l="Nominal"><b>${rp(x.nominal)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td></td><td colspan="2">Total${q.length?' (hasil pencarian)':''}</td><td class="r">${rp(S(l,'nominal'))}</td></tr></tfoot></table></div>`;
   }else{
     h=`<div class="tw lpt"><table><thead><tr><th class="n">No</th><th>Nama / Keluarga</th><th class="r">Jiwa</th><th class="r">Beras (liter)</th><th class="r">Tunai (Rp)</th></tr></thead><tbody>${shown.map((x,i)=>`<tr><td class="n">${i+1}</td><td>${hl(x.nama,q)}</td><td class="r" data-l="Jiwa">${x.jiwa}</td><td class="r" data-l="Beras">${x.beras>0?`<span class="chip g">${fmtNum(x.beras)} L</span>`:'<span class="dash">–</span>'}</td><td class="r" data-l="Tunai">${x.tunai>0?`<span class="chip a">${rp(x.tunai)}</span>`:'<span class="dash">–</span>'}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td>Total${q.length?' (hasil pencarian)':''}</td><td class="r">${S(l,'jiwa')}</td><td class="r">${fmtNum(S(l,'beras'))} L</td><td class="r">${rp(S(l,'tunai'))}</td></tr></tfoot></table></div>`;
   }
@@ -112,12 +113,12 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#lpMore')){lapMax+=50;renderLap()}
 });
 
-document.addEventListener('click',e=>{if(e.target.closest('[data-back]')){e.preventDefault();goBack();return}const g=e.target.closest('[data-go]');if(!g)return;e.preventDefault();const v=g.dataset.go;v.startsWith('f-')?openForm(v.slice(2)):show(v)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-back]')){e.preventDefault();goBack();return}const g=e.target.closest('[data-go]');if(!g)return;e.preventDefault();const v=g.dataset.go;v.startsWith('f-')?openForm(v.slice(2),g.dataset.kat):show(v)});
 if(location.hash==='#admin')show('admin');
 
-function openForm(t){
-  type=t;rid=crypto.randomUUID();const f=$('#zf');f.reset();f.className='t-'+t;$('#err').textContent='';
-  $('#ft').textContent={mal:'Formulir Zakat Mal',beras:'Zakat Fitrah – Beras',uang:'Zakat Fitrah – Uang',gabung:'Zakat Fitrah – Beras & Uang (Gabungan)'}[t];
+function openForm(t,k){
+  type=t;kat=KAT.includes(k)?k:'Zakat Mal';rid=crypto.randomUUID();const f=$('#zf');f.reset();f.className='t-'+t;$('#err').textContent='';
+  $('#ft').textContent={mal:'Formulir ZIS – '+kat,beras:'Zakat Fitrah – Beras',uang:'Zakat Fitrah – Uang',gabung:'Zakat Fitrah – Beras & Uang (Gabungan)'}[t];
   if(t!=='mal'){f.jiwaB.value=t==='uang'?0:1;f.jiwaU.value=t==='beras'?0:1}
   const liter=LIT();
   $('#perJiwa').value=rp(CFG.perJiwa);
@@ -159,25 +160,29 @@ $('#zf').onsubmit=async e=>{
   if(!f.nama.value.trim())er='Nama wajib diisi.';
   else if(w.length<9||w.length>15)er='Nomor WhatsApp tidak valid.';
   else if(!f.alamat.value.trim())er='Alamat wajib diisi.';
-  else if(type==='mal'&&nom<1)er='Nominal zakat wajib diisi.';
+  else if(type==='mal'&&nom<1)er='Nominal wajib diisi.';
   else if(type!=='mal'&&!(Number.isInteger(jb)&&Number.isInteger(ju)&&jb>=0&&ju>=0&&jb+ju>=1&&jb+ju<=500))er='Jumlah jiwa harus bilangan bulat, total 1–500.';
   else if(type==='gabung'&&(jb<1||ju<1))er='Pembayaran gabungan: isi minimal 1 jiwa untuk beras dan 1 jiwa untuk uang.';
   else if(/Transfer|QRIS/.test(m)&&!file)er='Unggah bukti pembayaran.';
   $('#err').textContent=er;if(er)return;
   busy=true;$('#sb').disabled=true;$('#sb').textContent='Mengirim…';
   try{
-    const d={reqId:rid,tipe:type,nama:f.nama.value,wa:w,alamat:f.alamat.value,nominal:nom,jiwaB:jb,jiwaU:ju,metode:m,catatan:f.catatan.value};
+    const d={reqId:rid,tipe:type,kategori:kat,nama:f.nama.value,wa:w,alamat:f.alamat.value,nominal:nom,jiwaB:jb,jiwaU:ju,metode:m,catatan:f.catatan.value};
     if(file&&/Transfer|QRIS/.test(m))d.bukti=await img(file);
-    const r=await api({action:'submit',data:d});if(!r.ok)throw Error(r.error);showReceipt(r.trx);
+    const r=await api({action:'submit',data:d});if(!r.ok)throw Error(r.error);
+    if(!r||!r.trx)throw Error('Respons server tidak lengkap (kemungkinan Apps Script belum di-deploy sebagai versi baru). Cek Dashboard Admin dulu sebelum mengirim ulang agar tidak dobel.');
+    showReceipt(r.trx,w,r.wa);
   }catch(x){$('#err').textContent=x.message}finally{busy=false;$('#sb').disabled=false;$('#sb').textContent='KIRIM'}
 };
 
-function showReceipt(t){
+function showReceipt(t,waNo,waRes){
+  const wn=(n=>{n=String(n||'').replace(/\D/g,'');return n.startsWith('0')?'62'+n.slice(1):(n.startsWith('8')?'62'+n:n)})(waNo);
   const ok=t.status==='Berhasil',jb=+t.jiwaB||0,ju=+t.jiwaU||0,pr=[];
   if(jb||ju){if(jb)pr.push(`${jb} jiwa beras = ${fmtNum(t.beras)} liter`);if(ju)pr.push(`${ju} jiwa uang = ${rp(t.total)}`)}else pr.push(rp(t.total));
   const jml=pr.join(' + ');
-  $('#rc').innerHTML=`<div class="stamp ${ok?'ok':'wait'}">${ok?'BUKTI PEMBAYARAN – BERHASIL':'BUKTI PEMBAYARAN – '+esc(String(t.status||'').toUpperCase())}</div><dl><dt>No. Transaksi</dt><dd>${esc(t.id)}</dd><dt>Nama</dt><dd>${esc(t.nama)}</dd><dt>Jenis zakat</dt><dd>${esc(t.jenis)}</dd><dt>Jumlah</dt><dd>${esc(jml)}</dd><dt>Metode</dt><dd>${esc(t.metode)}</dd><dt>Tanggal</dt><dd>${esc(t.waktu)}</dd><dt>Status</dt><dd>${esc(t.status)}</dd></dl><p><small>Masjid Darussalam Al-Amin, Kalibaru, Cilincing, Jakarta Utara</small></p>`;
-  $('#wa').onclick=()=>open('https://wa.me/?text='+encodeURIComponent(`${ok?'Bukti pembayaran':'Bukti pendaftaran'} zakat – Masjid Darussalam Al-Amin\nNo: ${t.id}\nNama: ${t.nama}\nJenis: ${t.jenis}\nJumlah: ${jml}\nStatus: ${t.status}`));
+  $('#rc').innerHTML=`<div class="stamp ${ok?'ok':'wait'}">${ok?'BUKTI PEMBAYARAN – BERHASIL':'BUKTI PEMBAYARAN – '+esc(String(t.status||'').toUpperCase())}</div><dl><dt>No. Transaksi</dt><dd>${esc(t.id)}</dd><dt>Nama</dt><dd>${esc(t.nama)}</dd><dt>Jenis</dt><dd>${esc(t.jenis)}</dd><dt>Jumlah</dt><dd>${esc(jml)}</dd><dt>Metode</dt><dd>${esc(t.metode)}</dd><dt>Tanggal</dt><dd>${esc(t.waktu)}</dd><dt>Status</dt><dd>${esc(t.status)}</dd></dl><p class="noprint" style="margin:10px 0 0;font-size:13px">${waRes&&waRes.sent?`✅ Bukti sudah dikirim otomatis ke WhatsApp <b>${esc(waNo)}</b>.`:`Tekan tombol <b>Kirim ke WhatsApp Muzakki</b> di bawah untuk mengirim bukti ke <b>${esc(waNo)}</b>.`}</p><p><small>Masjid Darussalam Al-Amin, Kalibaru, Cilincing, Jakarta Utara</small></p>`;
+  $('#wa').textContent=waRes&&waRes.sent?'Kirim Ulang via WhatsApp':'Kirim ke WhatsApp Muzakki';
+  $('#wa').onclick=()=>open('https://wa.me/'+wn+'?text='+encodeURIComponent(`${ok?'Bukti pembayaran':'Bukti pendaftaran'} zakat – Masjid Darussalam Al-Amin\nNo: ${t.id}\nNama: ${t.nama}\nJenis: ${t.jenis}\nJumlah: ${jml}\nStatus: ${t.status}`));
   show('bukti');
 }
 
@@ -209,7 +214,8 @@ function rend(){
   const R=ringkas(ROWS),st=s=>ROWS.filter(r=>r[14]===s).length;
   $('#stats').innerHTML=[
     ['Total transaksi',ROWS.length],
-    ['Zakat Mal',rp(R.mal)],
+    ['Total ZIS (Infaq, Zakat Mal, dll)',rp(R.mal)],
+    ...KAT.map(k=>[k,rp(sumi(ROWS.filter(r=>r[6]==='Mal'&&r[14]==='Berhasil'&&r[5]===k),11)),'']),
     ['Fitrah Uang / Tunai',rp(R.uang)],
     ['Beras diterima (fisik)',fmtNum(R.beras)+' liter'],
     ['Beras kewajiban dari fitrah uang',fmtNum(R.ekuiv)+' liter'],
@@ -227,7 +233,7 @@ function rend(){
       <td>${idx+1}</td><td>${esc(r[0])}</td><td>${esc(r[1])}</td>
       <td><b>${esc(r[2])}</b><br><small style="color:#667">${esc(r[4]||'')}</small></td>
       <td>${esc(r[3])}</td>
-      ${fitrah?`<td>${esc(jiwaStr)}</td><td><b>${esc(jmlStr)}</b></td>`:`<td><b>${esc(jmlStr)}</b></td>`}
+      ${fitrah?`<td>${esc(jiwaStr)}</td><td><b>${esc(jmlStr)}</b></td>`:`<td>${esc(r[5])}</td><td><b>${esc(jmlStr)}</b></td>`}
       <td>${esc(r[12])}</td><td>${buktiHtml}</td>
       <td><select data-id="${esc(r[0])}">${[...new Set(['Berhasil','Ditolak',r[14]].filter(Boolean))].map(s=>`<option${s===r[14]?' selected':''}>${s}</option>`).join('')}</select></td>
       <td><button class="btn danger small" data-delete="${esc(r[0])}" type="button">Hapus</button></td>
@@ -235,7 +241,7 @@ function rend(){
   };
   const malRows=listData.filter(r=>r[6]==='Mal');
   const fitrahRows=listData.filter(r=>r[6]==='Fitrah');
-  $('#tbMal').innerHTML=malRows.map((r,i)=>rowHtml(r,i,false)).join('')||'<tr><td colspan="11" style="text-align:center;padding:18px;color:#667">Belum ada pembayaran zakat mal.</td></tr>';
+  $('#tbMal').innerHTML=malRows.map((r,i)=>rowHtml(r,i,false)).join('')||'<tr><td colspan="11" style="text-align:center;padding:18px;color:#667">Belum ada pembayaran ZIS.</td></tr>';
   $('#tbFitrah').innerHTML=fitrahRows.map((r,i)=>rowHtml(r,i,true)).join('')||'<tr><td colspan="11" style="text-align:center;padding:18px;color:#667">Belum ada pembayaran zakat fitrah.</td></tr>';
 }
 
@@ -317,7 +323,7 @@ $('#pdf').onclick=()=>{
   </div>
   <div class="ringkasan">
     <div class="box"><small>Total Data Ditampilkan</small><b>${data.length} Transaksi</b></div>
-    <div class="box"><small>Zakat Mal</small><b>${rp(R.mal)}</b></div>
+    <div class="box"><small>Total ZIS</small><b>${rp(R.mal)}</b></div>
     <div class="box"><small>Fitrah Uang / Tunai</small><b>${rp(R.uang)}</b></div>
     <div class="box"><small>Beras Diterima</small><b>${fmtNum(R.beras)} Liter</b></div>
   </div>
